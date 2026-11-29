@@ -67,7 +67,11 @@ class UsuarioController extends Controller
 
     public function destroy($id)
     {
-        Usuario::findOrFail($id)->delete();
+        $usuario = Usuario::findOrFail($id);
+        if ($usuario->pedidos()->exists()) {
+            return response()->json(['message' => 'No se puede eliminar un usuario que tiene pedidos.'], 409);
+        }
+        $usuario->delete();
 
         return response()->json(['message' => 'Usuario eliminado']);
     }

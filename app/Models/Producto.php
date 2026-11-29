@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 class Producto extends Model
 {
@@ -27,9 +29,41 @@ class Producto extends Model
         'es_personalizable' => 'boolean',
     ];
 
+    public function getImagenUrlAttribute(?string $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (Str::startsWith($value, ['http://', 'https://'])) {
+            return $value;
+        }
+
+        $path = Str::startsWith($value, 'storage/')
+            ? Str::after($value, 'storage/')
+            : ltrim($value, '/');
+
+        $request = request();
+        $baseUrl = $request->route()
+            ? $request->getSchemeAndHttpHost()
+            : rtrim((string) config('app.url'), '/');
+
+        return $baseUrl.'/storage/'.$path;
+    }
+
     public function categoria(): BelongsTo
     {
         return $this->belongsTo(Categoria::class, 'id_categoria', 'id_categoria');
+    }
+
+    public function scopeVisibleInCatalog(Builder $query): Builder
+    {
+        return $query->where('disponible', true)
+            ->whereHas('categoria', fn (Builder $category) => $category
+                ->where('activa', true)
+                ->where(fn (Builder $category) => $category
+                    ->whereNull('parent_id')
+                    ->orWhereHas('padre', fn (Builder $parent) => $parent->where('activa', true))));
     }
 
     public function carritoItems(): HasMany

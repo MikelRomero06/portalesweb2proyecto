@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\AuthorizesApiOwnership;
 use App\Http\Controllers\Controller;
 use App\Models\DetallePedido;
 use App\Models\Pedido;
@@ -11,16 +12,26 @@ use Illuminate\Support\Facades\DB;
 
 class PedidoController extends Controller
 {
+    use AuthorizesApiOwnership;
+
     public function index(Request $request)
     {
+        $filters = $request->validate([
+            'id_usuario' => ['sometimes', 'integer', 'exists:usuarios,id_usuario'],
+            'estado' => ['sometimes', 'in:pendiente,en_preparacion,listo,entregado,cancelado'],
+        ]);
         $query = Pedido::with(['usuario', 'detalles.producto']);
 
-        if ($request->filled('id_usuario')) {
-            $query->where('id_usuario', $request->id_usuario);
+        if (! $this->isAdministrator()) {
+            $query->where('id_usuario', $request->user()->getAuthIdentifier());
+        }
+        if (isset($filters['id_usuario'])) {
+            $this->authorizeOwnerOrAdministrator($filters['id_usuario']);
+            $query->where('id_usuario', $filters['id_usuario']);
         }
 
-        if ($request->filled('estado')) {
-            $query->where('estado', $request->estado);
+        if (isset($filters['estado'])) {
+            $query->where('estado', $filters['estado']);
         }
 
         return response()->json($query->orderByDesc('fecha_pedido')->get());
@@ -29,24 +40,39 @@ class PedidoController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'id_usuario' => 'required|exists:usuarios,id_usuario',
-            'direccion_entrega' => 'nullable|string|max:255',
-            'fecha_entrega' => 'required|date',
-            'items' => 'required|array|min:1',
-            'items.*.id_producto' => 'required|exists:productos,id_producto',
-            'items.*.cantidad' => 'required|integer|min:1',
-            'items.*.sabor' => 'nullable|string|max:50',
-            'items.*.tamano' => 'nullable|string|max:30',
-            'items.*.mensaje_pastel' => 'nullable|string|max:100',
-            'items.*.detalles_especiales' => 'nullable|string',
+            'id_usuario' => ['sometimes', 'integer', 'exists:usuarios,id_usuario'],
+            'direccion_entrega' => ['nullable', 'string', 'max:255'],
+            'fecha_entrega' => ['required', 'date', 'after_or_equal:today'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.id_producto' => ['required', 'integer', 'exists:productos,id_producto'],
+            'items.*.cantidad' => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.sabor' => ['nullable', 'string', 'max:50'],
+            'items.*.tamano' => ['nullable', 'string', 'max:30'],
+            'items.*.mensaje_pastel' => ['nullable', 'string', 'max:100'],
+            'items.*.detalles_especiales' => ['nullable', 'string', 'max:2000'],
         ]);
+        if (isset($data['id_usuario'])) {
+            abort_unless(
+                (string) $data['id_usuario'] === (string) $request->user()->getAuthIdentifier(),
+                404
+            );
+        }
 
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $request) {
             $total = 0;
             $lineas = [];
 
             foreach ($data['items'] as $item) {
-                $producto = Producto::findOrFail($item['id_producto']);
+                $producto = Producto::visibleInCatalog()
+                    ->findOrFail($item['id_producto']);
+                if (! $producto->es_personalizable && array_filter([
+                    $item['sabor'] ?? null,
+                    $item['tamano'] ?? null,
+                    $item['mensaje_pastel'] ?? null,
+                    $item['detalles_especiales'] ?? null,
+                ])) {
+                    abort(422, 'Un producto del pedido no admite personalización.');
+                }
                 $precioUnitario = $producto->precio;
                 $subtotal = $precioUnitario * $item['cantidad'];
                 $total += $subtotal;
@@ -64,7 +90,7 @@ class PedidoController extends Controller
             }
 
             $pedido = Pedido::create([
-                'id_usuario' => $data['id_usuario'],
+                'id_usuario' => $request->user()->getAuthIdentifier(),
                 'direccion_entrega' => $data['direccion_entrega'] ?? null,
                 'fecha_pedido' => now(),
                 'fecha_entrega' => $data['fecha_entrega'],
@@ -83,7 +109,10 @@ class PedidoController extends Controller
 
     public function show($id)
     {
-        return response()->json(Pedido::with(['usuario', 'detalles.producto'])->findOrFail($id));
+        $pedido = Pedido::with(['usuario', 'detalles.producto'])->findOrFail($id);
+        $this->authorizeOwnerOrAdministrator($pedido->id_usuario);
+
+        return response()->json($pedido);
     }
 
     public function update(Request $request, $id)
@@ -110,28 +139,39 @@ class PedidoController extends Controller
 
     public function reportes(Request $request)
     {
-        $ventasQuery = Pedido::where('estado', '!=', 'cancelado');
+        $filters = $request->validate([
+            'desde' => 'sometimes|date',
+            'hasta' => 'sometimes|date|after_or_equal:desde',
+        ]);
 
-        if ($request->filled('desde')) {
-            $ventasQuery->whereDate('fecha_pedido', '>=', $request->desde);
-        }
+        $aplicarFiltros = function ($query) use ($filters) {
+            $query->where('estado', '!=', 'cancelado');
 
-        if ($request->filled('hasta')) {
-            $ventasQuery->whereDate('fecha_pedido', '<=', $request->hasta);
-        }
+            if (isset($filters['desde'])) {
+                $query->whereDate('fecha_pedido', '>=', $filters['desde']);
+            }
 
+            if (isset($filters['hasta'])) {
+                $query->whereDate('fecha_pedido', '<=', $filters['hasta']);
+            }
+        };
+
+        $ventasQuery = Pedido::query();
+        $aplicarFiltros($ventasQuery);
         $totalVentas = $ventasQuery->sum('total');
 
-        $masVendidos = DetallePedido::select(
+        $masVendidosQuery = DetallePedido::select(
             'id_producto',
             DB::raw('SUM(cantidad) as total_unidades'),
             DB::raw('SUM(subtotal) as total_ingresos')
         )
             ->with('producto')
+            ->whereHas('pedido', $aplicarFiltros)
             ->groupBy('id_producto')
             ->orderByDesc('total_unidades')
-            ->take(5)
-            ->get();
+            ->take(5);
+
+        $masVendidos = $masVendidosQuery->get();
 
         $pedidosPendientes = Pedido::where('estado', 'pendiente')->count();
 

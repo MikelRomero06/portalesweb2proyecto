@@ -13,10 +13,6 @@ class DatabaseSeeder extends Seeder
             UsuarioSeeder::class,
             CategoriaSeeder::class,
             ProductoSeeder::class,
-            CarritoItemSeeder::class,
-            PedidoSeeder::class,
-            DetallePedidoSeeder::class,
-            ResenaSeeder::class,
         ]);
     }
 }

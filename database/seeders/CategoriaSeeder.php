@@ -10,14 +10,26 @@ class CategoriaSeeder extends Seeder
     public function run(): void
     {
         $categorias = [
-            ['nombre' => 'pasteles', 'activa' => true],
-            ['nombre' => 'cupcakes', 'activa' => true],
-            ['nombre' => 'galletas', 'activa' => true],
-            ['nombre' => 'postres', 'activa' => true],
+            'Cookies' => ['Chocolate', 'Vainilla', 'Sabores Extra'],
+            'Postres' => ['Magdalenas', 'Brownies', 'Cakepops'],
         ];
 
-        foreach ($categorias as $categoria) {
-            Categoria::firstOrCreate(['nombre' => $categoria['nombre']], $categoria);
+        foreach ($categorias as $nombre => $subcategorias) {
+            $categoria = Categoria::updateOrCreate(
+                ['nombre' => $nombre],
+                ['nombre' => $nombre, 'parent_id' => null, 'activa' => true]
+            );
+
+            foreach ($subcategorias as $subcategoria) {
+                Categoria::updateOrCreate(
+                    ['nombre' => $subcategoria],
+                    [
+                        'nombre' => $subcategoria,
+                        'parent_id' => $categoria->id_categoria,
+                        'activa' => true,
+                    ]
+                );
+            }
         }
     }
 }

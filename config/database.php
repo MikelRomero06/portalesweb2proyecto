@@ -47,6 +47,9 @@ return [
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),
+            // Set DB_HOST/DB_PORT to one reachable server. The DB_HOST_FALLBACK_*
+            // variables are documentation only; Laravel does not fail over automatically.
+            // Keep the negociosweb password only in the untracked local .env.
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),

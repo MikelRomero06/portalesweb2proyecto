@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Laravel\Sanctum\HasApiTokens;
 
-class Usuario extends Model
+class Usuario extends Authenticatable
 {
+    use HasApiTokens;
+
     protected $table = 'usuarios';
     protected $primaryKey = 'id_usuario';
 
@@ -22,7 +25,15 @@ class Usuario extends Model
 
     protected $hidden = [
         'contrasena_hash',
+        'remember_token',
     ];
+
+    protected $rememberTokenName = null;
+
+    public function getAuthPasswordName(): string
+    {
+        return 'contrasena_hash';
+    }
 
     public function rol(): BelongsTo
     {

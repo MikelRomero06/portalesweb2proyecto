@@ -42,7 +42,7 @@ class UsuarioSeeder extends Seeder
         ];
 
         foreach ($usuarios as $usuario) {
-            Usuario::firstOrCreate(['correo' => $usuario['correo']], $usuario);
+            Usuario::updateOrCreate(['correo' => $usuario['correo']], $usuario);
         }
     }
 }

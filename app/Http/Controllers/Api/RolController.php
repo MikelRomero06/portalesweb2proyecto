@@ -44,7 +44,11 @@ class RolController extends Controller
 
     public function destroy($id)
     {
-        Rol::findOrFail($id)->delete();
+        $rol = Rol::findOrFail($id);
+        if ($rol->usuarios()->exists()) {
+            return response()->json(['message' => 'No se puede eliminar un rol asignado a usuarios.'], 409);
+        }
+        $rol->delete();
 
         return response()->json(['message' => 'Rol eliminado']);
     }
