@@ -56,6 +56,29 @@ class ApiRoutesTest extends TestCase
         $this->post('/api/productos', [])->assertUnauthorized();
     }
 
+    public function test_public_read_routes_are_accessible_without_a_token_and_with_both_roles(): void
+    {
+        $clientToken = $this->apiToken('sofia.cliente@correo.com', 'Cliente1234*');
+        $adminToken = $this->apiToken('admin@enchantebakery.com', 'Admin1234*');
+        $publicRoutes = [
+            '/api/menu',
+            '/api/categorias',
+            '/api/categorias/'.Categoria::where('nombre', 'Cookies')->value('id_categoria'),
+            '/api/productos',
+            '/api/productos/'.Producto::where('nombre', 'Chocolate clásico')->value('id_producto'),
+            '/api/resenas',
+        ];
+
+        foreach ($publicRoutes as $route) {
+            $this->getJson($route)->assertOk();
+            $this->app['auth']->forgetGuards();
+            $this->withToken($clientToken)->getJson($route)->assertOk();
+            $this->app['auth']->forgetGuards();
+            $this->withToken($adminToken)->getJson($route)->assertOk();
+            $this->app['auth']->forgetGuards();
+        }
+    }
+
     public function test_api_authentication_role_checks_and_token_revocation_work(): void
     {
         $this->postJson('/api/auth/login', [
@@ -72,6 +95,48 @@ class ApiRoutesTest extends TestCase
 
         $this->withToken($clientToken)->postJson('/api/auth/logout')->assertOk();
         $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_customer_cannot_call_any_administrator_api_route(): void
+    {
+        $clientToken = $this->apiToken('sofia.cliente@correo.com', 'Cliente1234*');
+        $adminRoutes = [
+            ['GET', '/api/roles'],
+            ['POST', '/api/roles', ['nombre' => 'prohibido']],
+            ['GET', '/api/roles/1'],
+            ['PUT', '/api/roles/1', ['nombre' => 'prohibido']],
+            ['DELETE', '/api/roles/1'],
+            ['GET', '/api/usuarios'],
+            ['POST', '/api/usuarios', []],
+            ['GET', '/api/usuarios/1'],
+            ['PUT', '/api/usuarios/1', []],
+            ['DELETE', '/api/usuarios/1'],
+            ['POST', '/api/categorias', []],
+            ['PUT', '/api/categorias/1', []],
+            ['DELETE', '/api/categorias/1'],
+            ['POST', '/api/productos', []],
+            ['PUT', '/api/productos/1', []],
+            ['DELETE', '/api/productos/1'],
+            ['POST', '/api/productos/1/imagen', []],
+            ['GET', '/api/pedidos/reportes'],
+            ['PUT', '/api/pedidos/1', []],
+            ['DELETE', '/api/pedidos/1'],
+            ['GET', '/api/detalle-pedido'],
+            ['POST', '/api/detalle-pedido', []],
+            ['GET', '/api/detalle-pedido/1'],
+            ['PUT', '/api/detalle-pedido/1', []],
+            ['DELETE', '/api/detalle-pedido/1'],
+        ];
+
+        foreach ($adminRoutes as $route) {
+            $response = $this->withToken($clientToken)->json(
+                $route[0],
+                $route[1],
+                $route[2] ?? []
+            );
+            $response->assertForbidden();
+            $this->app['auth']->forgetGuards();
+        }
     }
 
     public function test_admin_can_complete_role_user_category_and_product_crud_routes(): void
