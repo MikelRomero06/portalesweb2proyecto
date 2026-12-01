@@ -74,7 +74,13 @@ Los seeders crean `admin@enchantebakery.com`, `sofia.cliente@correo.com` y `carl
 
 ## Web con Inertia y Vue
 
-El guard web autentica contra `usuarios` (`correo` y `contrasena_hash`). Los controladores responden con nombres de componentes Inertia que Mikel puede crear bajo `resources/js/Pages/`. El middleware comparte `auth.user`, `cartCount` y `flash`, y las peticiones de formularios usan el middleware web/CSRF de Laravel. El panel administrativo web se incorporará mediante Filament y no registra rutas desde `routes/web.php`; el middleware `admin` permanece disponible para la API.
+El guard web autentica contra `usuarios` (`correo` y `contrasena_hash`). Los controladores responden con nombres de componentes Inertia bajo `resources/js/Pages/`. El middleware comparte `auth.user`, `cartCount` y `flash`, y las peticiones de formularios usan el middleware web/CSRF de Laravel. El panel administrativo de Filament está aislado bajo `/admin`; usa el mismo guard web y el modelo `Usuario`, y solo permite el acceso al rol `administrador`. Sus rutas se registran mediante `AdminPanelProvider`, sin modificar las rutas públicas de `routes/web.php`. El middleware `admin` existente permanece disponible para la API.
+
+### Alta de productos en Filament
+
+Inicia sesión en `http://127.0.0.1:8000/admin` con una cuenta cuyo rol sea `administrador`. El formulario permite crear productos con los campos existentes: nombre, categoría activa, descripción, precio, disponibilidad, personalización e imagen. La imagen se guarda en `storage/app/public/menu` y su ruta relativa se registra en `imagen_url`; ejecuta `php artisan storage:link` si el enlace público todavía no existe.
+
+El panel solo habilita el alta de productos: no ofrece edición, eliminación, gestión de categorías ni estadísticas. No se agregaron tablas ni migraciones. Para una base de desarrollo nueva, `php artisan migrate --seed` crea los roles, categorías y la cuenta administrativa de prueba descrita en la sección anterior; cambia sus credenciales antes de compartir o publicar el entorno. El panel carga sus propios recursos de Filament y no requiere modificar Vite, Vue ni Vuetify.
 
 Rutas nombradas para navegación:
 

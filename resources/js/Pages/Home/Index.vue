@@ -126,7 +126,7 @@ function logout() {
                     Mis pedidos
                 </v-btn>
                 <v-btn
-                    v-if="user.rol === 'admin'"
+                    v-if="user.rol === 'administrador'"
                     color="primary"
                     variant="text"
                     @click="router.visit('/admin')"
