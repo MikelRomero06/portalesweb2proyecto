@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\CarritoItem;
-use App\Models\Categoria;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Resena;
@@ -136,30 +135,6 @@ class WebStoreTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('Orders/Index')->has('orders.data', 1));
     }
 
-    public function test_admin_routes_are_role_protected_and_render_dashboard(): void
-    {
-        $customer = Usuario::where('correo', 'sofia.cliente@correo.com')->firstOrFail();
-        $this->actingAs($customer)->get('/admin')->assertForbidden();
-
-        $admin = Usuario::where('correo', 'admin@enchantebakery.com')->firstOrFail();
-        $this->actingAs($admin)
-            ->get('/admin')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Admin/Dashboard')
-                ->where('stats.products', 38));
-
-        $this->get('/admin/productos')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Admin/Products')->has('products.data', 15));
-        $this->get('/admin/categorias')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Admin/Categories')->has('categories'));
-        $this->get('/admin/pedidos')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Admin/Orders')->has('orders.data'));
-    }
-
     public function test_guest_cart_redirects_to_login_and_registration_creates_customer(): void
     {
         $this->get('/carrito')->assertRedirect(route('login'));
@@ -175,71 +150,6 @@ class WebStoreTest extends TestCase
         $this->assertDatabaseHas('usuarios', [
             'correo' => 'nuevo@example.com',
             'id_rol' => 2,
-        ]);
-    }
-
-    public function test_admin_can_create_catalog_records_and_update_order_status(): void
-    {
-        $admin = Usuario::where('correo', 'admin@enchantebakery.com')->firstOrFail();
-        $this->actingAs($admin);
-
-        $this->post('/admin/categorias', [
-            'nombre' => 'Categoría web temporal',
-            'activa' => true,
-        ])->assertRedirect()->assertSessionHas('success');
-        $category = Categoria::where('nombre', 'Categoría web temporal')->firstOrFail();
-        $this->patch(route('admin.categories.update', $category->id_categoria), [
-            'nombre' => 'Categoría web editada',
-            'activa' => true,
-            'parent_id' => null,
-        ])->assertRedirect();
-        $this->assertDatabaseHas('categorias', [
-            'id_categoria' => $category->id_categoria,
-            'nombre' => 'Categoría web editada',
-        ]);
-
-        $this->post('/admin/productos', [
-            'id_categoria' => $category->id_categoria,
-            'nombre' => 'Producto de prueba',
-            'descripcion' => 'Descripción',
-            'precio' => 25,
-            'disponible' => true,
-            'es_personalizable' => false,
-        ])->assertRedirect();
-        $product = Producto::where('nombre', 'Producto de prueba')->firstOrFail();
-        $this->assertDatabaseHas('productos', ['nombre' => 'Producto de prueba', 'precio' => 25]);
-        $this->patch(route('admin.products.update', $product->id_producto), [
-            'id_categoria' => $category->id_categoria,
-            'nombre' => 'Producto de prueba editado',
-            'precio' => 30,
-            'disponible' => true,
-            'es_personalizable' => false,
-        ])->assertRedirect();
-        $this->assertDatabaseHas('productos', [
-            'id_producto' => $product->id_producto,
-            'nombre' => 'Producto de prueba editado',
-            'precio' => 30,
-        ]);
-        $this->delete(route('admin.products.destroy', $product->id_producto))->assertRedirect();
-        $this->delete(route('admin.categories.destroy', $category->id_categoria))->assertRedirect();
-        $this->assertDatabaseMissing('productos', ['id_producto' => $product->id_producto]);
-        $this->assertDatabaseMissing('categorias', ['id_categoria' => $category->id_categoria]);
-
-        $customer = Usuario::where('correo', 'sofia.cliente@correo.com')->firstOrFail();
-        $order = Pedido::create([
-            'id_usuario' => $customer->id_usuario,
-            'direccion_entrega' => 'Calle de prueba',
-            'fecha_pedido' => now(),
-            'fecha_entrega' => now()->addDay(),
-            'estado' => 'pendiente',
-            'total' => 30,
-        ]);
-
-        $this->patch(route('admin.orders.update', $order->id_pedido), ['estado' => 'en_preparacion'])
-            ->assertRedirect();
-        $this->assertDatabaseHas('pedidos', [
-            'id_pedido' => $order->id_pedido,
-            'estado' => 'en_preparacion',
         ]);
     }
 

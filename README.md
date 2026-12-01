@@ -74,7 +74,7 @@ Los seeders crean `admin@enchantebakery.com`, `sofia.cliente@correo.com` y `carl
 
 ## Web con Inertia y Vue
 
-El guard web autentica contra `usuarios` (`correo` y `contrasena_hash`); `/admin/*` requiere el rol `administrador`. Los controladores responden con nombres de componentes Inertia que Mikel puede crear bajo `resources/js/Pages/`. El middleware comparte `auth.user`, `cartCount` y `flash`, y las peticiones de formularios usan el middleware web/CSRF de Laravel.
+El guard web autentica contra `usuarios` (`correo` y `contrasena_hash`). Los controladores responden con nombres de componentes Inertia que Mikel puede crear bajo `resources/js/Pages/`. El middleware comparte `auth.user`, `cartCount` y `flash`, y las peticiones de formularios usan el middleware web/CSRF de Laravel. El panel administrativo web se incorporará mediante Filament y no registra rutas desde `routes/web.php`; el middleware `admin` permanece disponible para la API.
 
 Rutas nombradas para navegación:
 
@@ -90,10 +90,6 @@ Rutas nombradas para navegación:
 | `GET /pedidos`, `GET /pedidos/{pedido}` | `orders.index`, `orders.show` | `Orders/Index`, `Orders/Show` |
 | `GET/PATCH /perfil` | `profile.show`, `profile.update` | `Profile/Show` |
 | `POST /menu/{producto}/resenas` | `reviews.store` | Agrega reseña con sesión autenticada |
-| `GET /admin` | `admin.dashboard` | `Admin/Dashboard`, solo administradores |
-| `/admin/productos` | `admin.products.*` | `Admin/Products`: alta, edición de disponibilidad y eliminación |
-| `/admin/categorias` | `admin.categories.*` | `Admin/Categories`: gestión de jerarquía |
-| `/admin/pedidos` | `admin.orders.*` | `Admin/Orders`: actualización de estados |
 
 Para desarrollo local, abre terminales separadas y ejecuta:
 

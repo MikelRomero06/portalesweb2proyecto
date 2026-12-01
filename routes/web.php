@@ -1,9 +1,5 @@
 <?php
 
-use App\Http\Controllers\AdminCategoriaController;
-use App\Http\Controllers\AdminController;
-use App\Http\Controllers\AdminPedidoController;
-use App\Http\Controllers\AdminProductoController;
 use App\Http\Controllers\CarritoController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LoginController;
@@ -43,23 +39,3 @@ Route::middleware('auth')->group(function () {
     Route::patch('/perfil', [PerfilController::class, 'update'])->name('profile.update');
     Route::post('/menu/{producto}/resenas', [ResenaWebController::class, 'store'])->name('reviews.store');
 });
-
-Route::prefix('admin')
-    ->name('admin.')
-    ->middleware(['auth', 'admin'])
-    ->group(function () {
-        Route::get('/', [AdminController::class, 'index'])->name('dashboard');
-
-        Route::get('/productos', [AdminProductoController::class, 'index'])->name('products.index');
-        Route::post('/productos', [AdminProductoController::class, 'store'])->name('products.store');
-        Route::patch('/productos/{producto}', [AdminProductoController::class, 'update'])->name('products.update');
-        Route::delete('/productos/{producto}', [AdminProductoController::class, 'destroy'])->name('products.destroy');
-
-        Route::get('/categorias', [AdminCategoriaController::class, 'index'])->name('categories.index');
-        Route::post('/categorias', [AdminCategoriaController::class, 'store'])->name('categories.store');
-        Route::patch('/categorias/{categoria}', [AdminCategoriaController::class, 'update'])->name('categories.update');
-        Route::delete('/categorias/{categoria}', [AdminCategoriaController::class, 'destroy'])->name('categories.destroy');
-
-        Route::get('/pedidos', [AdminPedidoController::class, 'index'])->name('orders.index');
-        Route::patch('/pedidos/{pedido}', [AdminPedidoController::class, 'update'])->name('orders.update');
-    });
