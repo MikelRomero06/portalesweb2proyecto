@@ -1,6 +1,9 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
 
+// Cambia esta ruta por la de tu imagen (ej. '/images/fondo-bakery.jpg')
+const backgroundImage = '/images/fondo1.png';
+
 const form = useForm({
     correo: '',
     password: '',
@@ -18,11 +21,21 @@ function submit() {
     <Head title="Iniciar Sesión — Enchanté Bakery" />
 
     <v-app>
-        <v-main class="d-flex align-center bg-background">
-            <v-container>
+        <v-main
+            class="login-main d-flex align-center"
+            :style="{ backgroundImage: `url('${backgroundImage}')` }"
+        >
+            <div class="login-overlay" />
+
+            <v-container class="position-relative">
                 <v-row justify="center">
                     <v-col cols="12" sm="9" md="6" lg="4">
-                        <v-card color="surface" rounded="xl" elevation="8" border="sm">
+                        <v-card
+                            class="login-card"
+                            rounded="xl"
+                            elevation="10"
+                            border="sm"
+                        >
                             <v-card-title class="pt-8 text-center">
                                 <Link
                                     href="/"
@@ -31,7 +44,7 @@ function submit() {
                                     Enchanté Bakery
                                 </Link>
                             </v-card-title>
-                            <v-card-subtitle class="text-center">
+                            <v-card-subtitle class="text-center text-wrap">
                                 Inicia sesión para gestionar tus pedidos y carrito
                             </v-card-subtitle>
 
@@ -47,6 +60,7 @@ function submit() {
                                         required
                                         autofocus
                                         variant="outlined"
+                                        bg-color="white"
                                     />
 
                                     <v-text-field
@@ -57,6 +71,7 @@ function submit() {
                                         :error-messages="form.errors.password"
                                         required
                                         variant="outlined"
+                                        bg-color="white"
                                     />
 
                                     <v-checkbox
@@ -95,3 +110,26 @@ function submit() {
         </v-main>
     </v-app>
 </template>
+
+<style scoped>
+.login-main {
+    position: relative;
+    min-height: 100vh;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.login-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(40, 39, 39, 0.575);
+    backdrop-filter: blur(2px);
+    pointer-events: none;
+}
+
+.login-card {
+    background-color: rgba(255, 255, 255, 0.88) !important;
+    backdrop-filter: blur(10px);
+}
+</style>
