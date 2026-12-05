@@ -3,94 +3,73 @@ import { computed, onMounted, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 
+const props = defineProps({
+    categories: { type: Array, default: () => [] },
+    featuredProducts: { type: Array, default: () => [] },
+});
+
 const page = usePage();
-const user = computed(() => page.props.auth?.user || null);
-const flash = computed(() => page.props.flash || {});
-const cartCount = computed(() => page.props.cartCount || 0);
-const categories = computed(() => page.props.categories || []);
+const user = computed(() => page.props.auth?.user);
+const flash = computed(() => page.props.flash ?? {});
+const cartCount = computed(() => page.props.cartCount ?? 0);
 
-const productos = ref([]);
+const allProducts = ref([...props.featuredProducts]);
 const cargandoProductos = ref(false);
-const errorProductos = ref(null);
-
 const search = ref('');
 const selectedCategory = ref(0);
 
-const obtenerProductos = async () => {
+onMounted(async () => {
     cargandoProductos.value = true;
-    errorProductos.value = null;
     try {
-        const respuesta = await axios.get('/api/productos');
-        const lista = Array.isArray(respuesta.data)
-            ? respuesta.data
-            : (respuesta.data?.data ?? []);
-
-        productos.value = [...lista].sort(
-            (a, b) => Number(a.id_producto) - Number(b.id_producto),
-        );
+        const { data } = await axios.get('/api/productos');
+        const lista = Array.isArray(data) ? data : (data?.data ?? []);
+        if (lista.length) {
+            allProducts.value = [...lista].sort(
+                (a, b) => Number(a.id_producto) - Number(b.id_producto),
+            );
+        }
     } catch (e) {
-        errorProductos.value = 'No fue posible cargar los productos.';
         console.error(e);
     } finally {
         cargandoProductos.value = false;
     }
-};
+});
 
 const categoryOptions = computed(() => {
     const options = [{ title: 'Todos', value: 0 }];
 
-    categories.value.forEach((cat) => {
+    for (const cat of props.categories) {
         options.push({ title: cat.nombre, value: cat.id_categoria });
-        if (cat.subcategorias?.length) {
-            cat.subcategorias.forEach((sub) => {
-                options.push({
-                    title: `${cat.nombre} — ${sub.nombre}`,
-                    value: sub.id_categoria,
-                });
-            });
+        for (const sub of cat.subcategorias ?? []) {
+            options.push({ title: `${cat.nombre} — ${sub.nombre}`, value: sub.id_categoria });
         }
-    });
+    }
+
     return options;
 });
 
+// Una categoría padre incluye también los productos de sus subcategorías
 const filteredProducts = computed(() => {
-    return productos.value
-        .filter((product) => {
-            const matchesSearch =
-                !search.value ||
-                product.nombre?.toLowerCase().includes(search.value.toLowerCase());
+    const term = (search.value ?? '').trim().toLowerCase();
+    const selected = Number(selectedCategory.value || 0);
+    const parent = props.categories.find((cat) => Number(cat.id_categoria) === selected);
+    const allowedIds = new Set([
+        selected,
+        ...(parent?.subcategorias ?? []).map((sub) => Number(sub.id_categoria)),
+    ]);
 
-            // Si está en "Todos" (0) o limpio (null), muestra todos los productos
-            if (!selectedCategory.value || selectedCategory.value === 0) {
-                return matchesSearch;
-            }
+    return allProducts.value.filter((product) => {
+        const matchesName = !term || (product.nombre ?? '').toLowerCase().includes(term);
+        const productCatId = Number(product.id_categoria ?? product.categoria?.id_categoria);
+        const matchesCategory = !selected || allowedIds.has(productCatId);
 
-            const selectedId = Number(selectedCategory.value);
-            const productCatId = Number(
-                product.id_categoria ?? product.categoria?.id_categoria,
-            );
-
-            const parentCat = categories.value.find(
-                (cat) => Number(cat.id_categoria) === selectedId,
-            );
-
-            const validCategoryIds = [selectedId];
-            if (parentCat?.subcategorias?.length) {
-                parentCat.subcategorias.forEach((sub) => {
-                    validCategoryIds.push(Number(sub.id_categoria));
-                });
-            }
-
-            const matchesCategory = validCategoryIds.includes(productCatId);
-
-            return matchesSearch && matchesCategory;
-        })
-        .sort((a, b) => Number(a.id_producto) - Number(b.id_producto));
+        return matchesName && matchesCategory;
+    });
 });
 
-onMounted(() => {
-    obtenerProductos();
-});
+function addToCart(product) {
+    router.post('/carrito', { id_producto: product.id_producto, cantidad: 1 }, { preserveScroll: true });
+}
 
 function logout() {
     router.post('/logout');
@@ -128,8 +107,7 @@ function logout() {
                 <v-btn color="primary" variant="text" @click="router.visit('/pedidos')">
                     <strong>MIS PEDIDOS</strong>
                 </v-btn>
-                <v-btn v-if="user.rol === 'administrador'" color="primary" variant="text"
-                    @click="router.visit('/admin')">
+                <v-btn v-if="user.rol === 'administrador'" color="primary" variant="text" href="/admin">
                     <strong>PANEL ADMIN</strong>
                 </v-btn>
                 <v-btn color="primary" variant="text" @click="logout">
@@ -194,13 +172,7 @@ function logout() {
                         </div>
                     </div>
 
-                    <v-alert v-if="errorProductos" type="error" variant="tonal" class="mb-4">
-                        {{ errorProductos }}
-                    </v-alert>
-
-                    <v-progress-linear v-if="cargandoProductos" indeterminate class="mb-4" />
-
-                    <v-row v-else-if="filteredProducts.length">
+                    <v-row v-if="filteredProducts.length">
                         <v-col v-for="product in filteredProducts" :key="product.id_producto" cols="12" sm="6" md="4"
                             lg="3">
                             <v-card class="d-flex flex-column h-100" rounded="lg">
@@ -219,6 +191,12 @@ function logout() {
                                         L {{ Number(product.precio).toFixed(2) }}
                                     </span>
                                 </v-card-text>
+
+                                <v-card-actions>
+                                    <v-btn color="primary" variant="flat" block @click="addToCart(product)">
+                                        Agregar al carrito
+                                    </v-btn>
+                                </v-card-actions>
                             </v-card>
                         </v-col>
                     </v-row>

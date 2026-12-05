@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
-const user = computed(() => page.props.auth?.user || null);
-const cartCount = computed(() => page.props.cartCount || 0);
+const user = computed(() => page.props.auth?.user);
+const cartCount = computed(() => page.props.cartCount ?? 0);
 
 function logout() {
     router.post('/logout');
@@ -42,8 +42,7 @@ function logout() {
                 <v-btn color="primary" variant="text" @click="router.visit('/pedidos')">
                     <strong>MIS PEDIDOS</strong>
                 </v-btn>
-                <v-btn v-if="user.rol === 'administrador'" color="primary" variant="text"
-                    @click="router.visit('/admin')">
+                <v-btn v-if="user.rol === 'administrador'" color="primary" variant="text" href="/admin">
                     <strong>PANEL ADMIN</strong>
                 </v-btn>
                 <v-btn color="primary" variant="text" @click="logout">
