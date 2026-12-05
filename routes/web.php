@@ -9,13 +9,14 @@ use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ResenaWebController;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', HomeController::class)->name('home');
 
 Route::get('/menu', [MenuController::class, 'index'])->name('menu.index');
 Route::get('/menu/{producto}', [MenuController::class, 'show'])->name('menu.show');
 
-Route::inertia('/nosotros', 'Nosotros')->name('about');
+Route::get('/nosotros', fn () => Inertia::render('Nosotros'))->name('about');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');

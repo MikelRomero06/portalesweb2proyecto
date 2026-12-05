@@ -5,6 +5,9 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\ProductoResource\Pages;
 use App\Models\Categoria;
 use App\Models\Producto;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -13,15 +16,22 @@ use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
 use Illuminate\Validation\Rule;
 
 class ProductoResource extends Resource
 {
     protected static ?string $model = Producto::class;
 
-    protected static ?string $navigationLabel = 'Agregar producto';
+    protected static ?string $navigationLabel = 'Productos';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-plus-circle';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Catálogo';
 
     public static function form(Schema $schema): Schema
     {
@@ -31,14 +41,17 @@ class ProductoResource extends Resource
                     ->label('Nombre')
                     ->required()
                     ->maxLength(100)
-                    ->rules(fn (Get $get): array => [
+                    ->rules(fn (Get $get, ?Producto $record): array => [
                         Rule::unique('productos', 'nombre')
-                            ->where('id_categoria', $get('id_categoria')),
+                            ->where('id_categoria', $get('id_categoria'))
+                            ->ignore($record?->id_producto, 'id_producto'),
                     ]),
                 Select::make('id_categoria')
                     ->label('Categoría')
-                    ->options(fn (): array => Categoria::query()
-                        ->where('activa', true)
+                    ->options(fn (?Producto $record): array => Categoria::query()
+                        ->where(fn ($query) => $query
+                            ->where('activa', true)
+                            ->when($record, fn ($query) => $query->orWhere('id_categoria', $record->id_categoria)))
                         ->orderBy('nombre')
                         ->pluck('nombre', 'id_categoria')
                         ->all())
@@ -59,7 +72,8 @@ class ProductoResource extends Resource
                     ->disk('public')
                     ->directory('menu')
                     ->visibility('public')
-                    ->maxSize(5120),
+                    ->maxSize(5120)
+                    ->formatStateUsing(fn (?string $state, ?Producto $record): ?string => $record?->getRawOriginal('imagen_url') ?: $state),
                 Toggle::make('disponible')
                     ->label('Disponible')
                     ->default(true),
@@ -69,10 +83,59 @@ class ProductoResource extends Resource
             ]);
     }
 
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('nombre')
+                    ->label('Producto')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('categoria.nombre')
+                    ->label('Categoría')
+                    ->sortable(),
+                TextColumn::make('precio')
+                    ->label('Precio')
+                    ->money('HNL')
+                    ->sortable(),
+                IconColumn::make('disponible')
+                    ->label('Disponible')
+                    ->boolean(),
+                IconColumn::make('es_personalizable')
+                    ->label('Personalizable')
+                    ->boolean(),
+            ])
+            ->filters([
+                SelectFilter::make('id_categoria')
+                    ->label('Categoría')
+                    ->options(fn (): array => Categoria::query()
+                        ->orderBy('nombre')
+                        ->pluck('nombre', 'id_categoria')
+                        ->all()),
+                TernaryFilter::make('disponible')
+                    ->label('Disponibilidad'),
+            ])
+            ->headerActions([
+                CreateAction::make()
+                    ->label('Agregar producto'),
+            ])
+            ->recordActions([
+                EditAction::make()
+                    ->label('Editar'),
+                DeleteAction::make()
+                    ->label('Eliminar')
+                    ->disabled(fn (Producto $record): bool => $record->carritoItems()->exists()
+                        || $record->detallePedidos()->exists()
+                        || $record->resenas()->exists()),
+            ]);
+    }
+
     public static function getPages(): array
     {
         return [
-            'index' => Pages\CreateProducto::route('/'),
+            'index' => Pages\ListProductos::route('/'),
+            'create' => Pages\CreateProducto::route('/create'),
+            'edit' => Pages\EditProducto::route('/{record}/edit'),
         ];
     }
 }

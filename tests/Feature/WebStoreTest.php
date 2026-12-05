@@ -36,6 +36,10 @@ class WebStoreTest extends TestCase
                 ->has('featuredProducts', 8)
                 ->where('auth.user', null));
 
+        $this->get('/nosotros')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Nosotros'));
+
         $this->get('/menu?buscar=Oreo')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
