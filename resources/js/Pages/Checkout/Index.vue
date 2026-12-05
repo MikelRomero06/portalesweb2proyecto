@@ -14,17 +14,12 @@ const form = useForm({
 });
 
 const menuFecha = ref(false);
-
 const today = new Date().toLocaleDateString('en-CA');
 
-function formatDateYMD(value) {
-    if (!value) return '';
-    if (typeof value === 'string') return value.slice(0, 10);
-    return new Date(value).toLocaleDateString('en-CA');
-}
-
 function onSelectDate(value) {
-    form.fecha_entrega = formatDateYMD(value);
+    form.fecha_entrega = typeof value === 'string'
+        ? value.slice(0, 10)
+        : new Date(value).toLocaleDateString('en-CA');
     menuFecha.value = false;
 }
 
@@ -34,15 +29,14 @@ function submitOrder() {
 </script>
 
 <template>
+
     <Head title="Checkout — Enchanté Bakery" />
 
     <v-app>
         <v-app-bar color="surface" elevation="1">
             <v-app-bar-title>
-                <Link
-                    href="/"
-                    class="d-inline-flex align-center ga-3 text-decoration-none text-primary font-weight-bold"
-                >
+                <Link href="/"
+                    class="d-inline-flex align-center ga-3 text-decoration-none text-primary font-weight-bold">
                     <v-avatar size="36">
                         <v-img src="/images/logo.jpg" alt="logoEnchante" cover />
                     </v-avatar>
@@ -51,7 +45,7 @@ function submitOrder() {
             </v-app-bar-title>
 
             <v-btn color="primary" variant="text" @click="router.visit('/carrito')">
-                <strong>Volver al carrito</strong>
+                <strong>VOLVER AL CARRITO</strong>
             </v-btn>
         </v-app-bar>
 
@@ -65,50 +59,24 @@ function submitOrder() {
                             <h2 class="text-h6 font-weight-bold mb-4">Datos de entrega y pago</h2>
 
                             <v-form @submit.prevent="submitOrder">
-                                <v-text-field
-                                    v-model="form.direccion_entrega"
-                                    label="Dirección de entrega"
-                                    :error-messages="form.errors.direccion_entrega"
-                                    variant="outlined"
-                                    required
-                                    class="mb-3"
-                                />
+                                <v-text-field v-model="form.direccion_entrega" label="Dirección de entrega"
+                                    :error-messages="form.errors.direccion_entrega" variant="outlined" required
+                                    class="mb-3" />
 
-                                <v-menu
-                                    v-model="menuFecha"
-                                    :close-on-content-click="false"
-                                    location="bottom start"
-                                >
+                                <v-menu v-model="menuFecha" :close-on-content-click="false" location="bottom start">
                                     <template #activator="{ props: activatorProps }">
-                                        <v-text-field
-                                            v-bind="activatorProps"
-                                            :model-value="form.fecha_entrega"
-                                            label="Fecha de entrega"
-                                            placeholder="Selecciona una fecha"
+                                        <v-text-field v-bind="activatorProps" :model-value="form.fecha_entrega"
+                                            label="Fecha de entrega" placeholder="Selecciona una fecha"
                                             prepend-inner-icon="mdi-calendar"
-                                            :error-messages="form.errors.fecha_entrega"
-                                            variant="outlined"
-                                            readonly
-                                            required
-                                            class="mb-4"
-                                        />
+                                            :error-messages="form.errors.fecha_entrega" variant="outlined" readonly
+                                            required class="mb-4" />
                                     </template>
 
-                                    <v-date-picker
-                                        :model-value="form.fecha_entrega || null"
-                                        :min="today"
-                                        color="primary"
-                                        @update:model-value="onSelectDate"
-                                    />
+                                    <v-date-picker :model-value="form.fecha_entrega || null" :min="today"
+                                        color="primary" @update:model-value="onSelectDate" />
                                 </v-menu>
 
-                                <v-btn
-                                    type="submit"
-                                    color="primary"
-                                    block
-                                    size="large"
-                                    :loading="form.processing"
-                                >
+                                <v-btn type="submit" color="primary" block size="large" :loading="form.processing">
                                     Confirmar pedido
                                 </v-btn>
                             </v-form>
@@ -119,11 +87,7 @@ function submitOrder() {
                         <v-card color="surface" rounded="xl" class="pa-6">
                             <h2 class="text-h6 font-weight-bold mb-4">Resumen</h2>
 
-                            <div
-                                v-for="item in items"
-                                :key="item.id_item"
-                                class="d-flex justify-space-between mb-3"
-                            >
+                            <div v-for="item in items" :key="item.id_item" class="d-flex justify-space-between mb-3">
                                 <span>{{ item.cantidad }}x {{ item.producto.nombre }}</span>
                                 <span class="font-weight-medium">
                                     L {{ (item.producto.precio * item.cantidad).toFixed(2) }}
@@ -141,5 +105,49 @@ function submitOrder() {
                 </v-row>
             </v-container>
         </v-main>
+        <v-footer color="#8C072B" class="py-6 text-white">
+            <v-container>
+                <v-row align="center" justify="space-between" class="ga-4">
+                    <v-col cols="12" md="4" class="d-flex align-center justify-center justify-md-start ga-3">
+                        <v-avatar size="38">
+                            <v-img src="/images/logo.jpg" alt="logoEnchante" cover />
+                        </v-avatar>
+                        <div>
+                            <div class="text-subtitle-1 font-weight-bold">
+                                <strong>Enchanté Bakery</strong>
+                            </div>
+                            <div class="text-caption" style="color: #F2D0A7;">
+                                © {{ new Date().getFullYear() }} Todos los derechos reservados.
+                            </div>
+                        </div>
+                    </v-col>
+
+                    <v-col cols="12" md="4" class="d-flex flex-wrap align-center justify-center ga-2">
+                        <v-btn color="white" variant="text" size="small" @click="router.visit('/')">
+                            <strong>MENÚ COMPLETO</strong>
+                        </v-btn>
+                        <v-btn color="white" variant="text" size="small" @click="router.visit('/nosotros')">
+                            <strong>NOSOTROS</strong>
+                        </v-btn>
+                        <v-btn color="white" variant="text" size="small" @click="router.visit('/carrito')">
+                            <strong>CARRITO</strong>
+                        </v-btn>
+                    </v-col>
+
+                    <v-col cols="12" md="4" class="d-flex align-center justify-center justify-md-end ga-3">
+                        <v-btn icon="mdi-instagram" color="white" variant="tonal" size="small"
+                            href="https://www.instagram.com/enchante.bakery.hn/" target="_blank"
+                            aria-label="Instagram" />
+                        <v-btn icon="mdi-facebook" color="white" variant="tonal" size="small"
+                            href="https://www.facebook.com/profile.php?id=100090796443950&locale=es_LA" target="_blank"
+                            aria-label="Facebook" />
+                        <v-icon icon="mdi-phone" size="small" color="white" />
+                        <span class="text-body-2 font-weight-medium" style="color: #FFFFFF;">
+                            <strong>+504 9763-9059</strong>
+                        </span>
+                    </v-col>
+                </v-row>
+            </v-container>
+        </v-footer>
     </v-app>
 </template>
