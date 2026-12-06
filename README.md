@@ -62,6 +62,8 @@ En un entorno existente, conserva los datos y aplica migraciones/seeders con:
 php artisan migrate --seed
 ```
 
+La creación de pedidos web usa las columnas de entrega y pago de `2026_12_05_000000_add_delivery_fields_to_pedidos_table`; en bases existentes, ejecuta `php artisan migrate` antes de usar el checkout.
+
 Solo en una base local desechable, para empezar desde cero (esto elimina todas las tablas y datos):
 
 ```powershell
@@ -78,11 +80,11 @@ El guard web autentica contra `usuarios` (`correo` y `contrasena_hash`). Los con
 
 ### Alta de productos en Filament
 
-Inicia sesión en `http://127.0.0.1:8000/admin` con una cuenta cuyo rol sea `administrador`. El panel incluye un dashboard con estadísticas y permite listar, crear y editar productos y categorías. Los productos admiten nombre, categoría activa, descripción, precio, disponibilidad, personalización e imagen. Las categorías pueden activarse o desactivarse; los registros relacionados no se pueden eliminar mientras tengan productos, pedidos, reseñas o subcategorías asociadas.
+Inicia sesión en `http://127.0.0.1:8000/admin` con una cuenta cuyo rol sea `administrador`. El panel incluye un dashboard con estadísticas, administración de productos y categorías, y una lista de pedidos pendientes. En cada pedido puedes cambiar el estado manualmente o marcarlo directamente como entregado. Los productos admiten nombre, categoría activa, descripción, precio, disponibilidad, personalización e imagen. Las categorías pueden activarse o desactivarse; los registros relacionados no se pueden eliminar mientras tengan productos, pedidos, reseñas o subcategorías asociadas.
 
 El panel usa el color principal granate de la tienda (`#6E0D25`). Las imágenes nuevas se guardan en `storage/app/public/menu` y su ruta relativa se registra en `imagen_url`; ejecuta `php artisan storage:link` si el enlace público todavía no existe. No requiere modificar Vite, Vue ni Vuetify.
 
-Filament registra el dashboard en `GET /admin` y las rutas de lista, alta y edición en `/admin/productos` y `/admin/categorias`. El acceso y las operaciones del panel requieren una sesión web con rol `administrador`.
+Filament registra el dashboard en `GET /admin` y las rutas de lista, alta y edición en `/admin/productos` y `/admin/categorias`; los pedidos se administran en `/admin/pedidos`, que muestra pendientes primero. El acceso y las operaciones del panel requieren una sesión web con rol `administrador`.
 
 Rutas nombradas para navegación:
 

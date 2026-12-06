@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Auth\AdminLogin;
+use App\Filament\Resources\PedidoResource\Pages\ListPedidos;
 use App\Filament\Resources\ProductoResource\Pages\CreateProducto;
 use App\Filament\Resources\ProductoResource\Pages\EditProducto;
 use App\Models\Categoria;
+use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Rol;
 use App\Models\Usuario;
@@ -54,6 +56,19 @@ class AdminPanelTest extends TestCase
         Livewire::test(AdminLogin::class)
             ->set('data.correo', $administrator->correo)
             ->set('data.password', 'AdminPass123!')
+            ->call('authenticate')
+            ->assertRedirect('/admin');
+
+        $this->assertAuthenticatedAs($administrator, 'web');
+    }
+
+    public function test_seeded_administrator_can_log_in_with_the_seeded_credentials(): void
+    {
+        $administrator = Usuario::where('correo', 'admin@enchantebakery.com')->firstOrFail();
+
+        Livewire::test(AdminLogin::class)
+            ->set('data.correo', 'admin@enchantebakery.com')
+            ->set('data.password', 'Admin1234*')
             ->call('authenticate')
             ->assertRedirect('/admin');
 
@@ -139,6 +154,39 @@ class AdminPanelTest extends TestCase
             'id_producto' => $product->id_producto,
             'nombre' => 'Producto editado desde Filament',
             'imagen_url' => $existingImagePath,
+        ]);
+    }
+
+    public function test_administrator_can_view_pending_orders_and_mark_one_as_delivered(): void
+    {
+        $administrator = $this->createAdministrator();
+        $customer = Usuario::where('correo', 'sofia.cliente@correo.com')->firstOrFail();
+        $order = Pedido::create([
+            'id_usuario' => $customer->id_usuario,
+            'tipo_entrega' => 'domicilio',
+            'metodo_pago' => 'transferencia',
+            'direccion_entrega' => 'Calle de prueba',
+            'costo_envio' => 40,
+            'fecha_pedido' => now(),
+            'fecha_entrega' => now()->addDay(),
+            'estado' => 'pendiente',
+            'total' => 100,
+        ]);
+        $this->actingAs($administrator);
+
+        $this->get('/admin/pedidos')
+            ->assertOk()
+            ->assertSee($customer->nombre)
+            ->assertSee('Pendiente')
+            ->assertSee('Marcar entregado');
+
+        Livewire::test(ListPedidos::class)
+            ->callTableAction('markDelivered', $order)
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('pedidos', [
+            'id_pedido' => $order->id_pedido,
+            'estado' => 'entregado',
         ]);
     }
 

@@ -28,7 +28,7 @@ class RegisterController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $clientRole = Rol::where('nombre', 'cliente')->firstOrFail();
+        $clientRole = Rol::firstOrCreate(['nombre' => 'cliente']);
         $user = Usuario::create([
             'id_rol' => $clientRole->id_rol,
             'nombre' => $data['nombre'],

@@ -24,6 +24,12 @@ class UsuarioSeeder extends Seeder
                 'direccion' => 'Local Principal Enchante Bakery',
             ],
             [
+                'id_rol' => $adminRolId,
+                'nombre' => 'Jassiel Antonio Hernández',
+                'correo' => 'jassielantoniohernandez2006@gmail.com',
+                'contrasena_hash' => Hash::make('admin123'),
+            ],
+            [
                 'id_rol' => $clienteRolId,
                 'nombre' => 'Sofía Martínez',
                 'correo' => 'sofia.cliente@correo.com',

@@ -6,6 +6,7 @@ use App\Models\CarritoItem;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Resena;
+use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -228,6 +229,24 @@ class WebStoreTest extends TestCase
         $this->assertDatabaseHas('usuarios', [
             'correo' => 'nuevo@example.com',
             'id_rol' => 2,
+        ]);
+    }
+
+    public function test_registration_creates_the_client_role_if_it_is_missing(): void
+    {
+        Rol::where('nombre', 'cliente')->update(['nombre' => 'cliente-anterior']);
+
+        $this->post('/registro', [
+            'nombre' => 'Cliente sin rol previo',
+            'correo' => 'cliente-sin-rol@example.com',
+            'password' => 'ClaveSegura123',
+            'password_confirmation' => 'ClaveSegura123',
+        ])->assertRedirect(route('home'));
+
+        $clientRole = Rol::where('nombre', 'cliente')->firstOrFail();
+        $this->assertDatabaseHas('usuarios', [
+            'correo' => 'cliente-sin-rol@example.com',
+            'id_rol' => $clientRole->id_rol,
         ]);
         $registeredUser = Usuario::where('correo', 'nuevo@example.com')->firstOrFail();
         $this->assertSame('cliente', $registeredUser->rol->nombre);

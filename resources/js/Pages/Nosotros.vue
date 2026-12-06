@@ -6,6 +6,7 @@ const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const cartCount = computed(() => page.props.cartCount ?? 0);
 
+// Cerrar sesión
 function logout() {
     router.post('/logout');
 }
@@ -19,44 +20,93 @@ function logout() {
         <v-app-bar color="surface" elevation="1">
             <v-app-bar-title>
                 <Link href="/"
-                    class="d-inline-flex align-center ga-3 text-decoration-none text-primary font-weight-bold">
-                    <v-avatar size="36">
+                    class="d-inline-flex align-center ga-2 ga-sm-3 text-decoration-none text-primary font-weight-bold">
+                    <v-avatar size="34">
                         <v-img src="/images/logo.jpg" alt="logoEnchante" cover />
                     </v-avatar>
-                    <span>Enchanté Bakery</span>
+                    <span class="text-subtitle-1 text-sm-h6 font-weight-bold">Enchanté Bakery</span>
                 </Link>
             </v-app-bar-title>
 
-            <v-btn color="primary" variant="text" @click="router.visit('/')">
-                <strong>MENÚ COMPLETO</strong>
-            </v-btn>
+            <div class="d-none d-md-flex align-center ga-1 mr-2">
+                <v-btn color="primary" variant="text" @click="router.visit('/')">
+                    <strong>MENÚ COMPLETO</strong>
+                </v-btn>
 
-            <v-btn color="primary" variant="text" @click="router.visit('/nosotros')">
-                <strong>NOSOTROS</strong>
-            </v-btn>
+                <v-btn color="primary" variant="text" @click="router.visit('/nosotros')">
+                    <strong>NOSOTROS</strong>
+                </v-btn>
 
-            <template v-if="user">
-                <v-btn color="primary" variant="text" @click="router.visit('/carrito')">
-                    <strong>CARRITO</strong> <strong>({{ cartCount }})</strong>
+                <template v-if="user">
+                    <v-btn color="primary" variant="text" @click="router.visit('/carrito')">
+                        <strong>CARRITO ({{ cartCount }})</strong>
+                    </v-btn>
+                    <v-btn color="primary" variant="text" @click="router.visit('/pedidos')">
+                        <strong>MIS PEDIDOS</strong>
+                    </v-btn>
+                    <v-btn v-if="user.rol === 'administrador'" color="primary" variant="text" href="/admin">
+                        <strong>PANEL ADMIN</strong>
+                    </v-btn>
+                    <v-btn color="primary" variant="text" @click="logout">
+                        <strong>SALIR</strong>
+                    </v-btn>
+                </template>
+                <template v-else>
+                    <v-btn color="primary" variant="text" @click="router.visit('/login')">
+                        <strong>INICIAR SESIÓN</strong>
+                    </v-btn>
+                    <v-btn color="primary" variant="flat" @click="router.visit('/registro')">
+                        <strong>REGISTRARSE</strong>
+                    </v-btn>
+                </template>
+            </div>
+
+            <div class="d-flex d-md-none align-center ga-1 mr-1">
+                <v-btn v-if="user" variant="text" color="primary" @click="router.visit('/carrito')">
+                    <v-icon icon="mdi-cart" />
+                    <span class="text-caption font-weight-bold ml-1">{{ cartCount }}</span>
                 </v-btn>
-                <v-btn color="primary" variant="text" @click="router.visit('/pedidos')">
-                    <strong>MIS PEDIDOS</strong>
-                </v-btn>
-                <v-btn v-if="user.rol === 'administrador'" color="primary" variant="text" href="/admin">
-                    <strong>PANEL ADMIN</strong>
-                </v-btn>
-                <v-btn color="primary" variant="text" @click="logout">
-                    <strong>SALIR</strong>
-                </v-btn>
-            </template>
-            <template v-else>
-                <v-btn color="primary" variant="text" @click="router.visit('/login')">
-                    <strong>INICIAR SESIÓN</strong>
-                </v-btn>
-                <v-btn color="primary" variant="flat" @click="router.visit('/registro')">
-                    <strong>REGISTRARSE</strong>
-                </v-btn>
-            </template>
+
+                <v-menu location="bottom end">
+                    <template #activator="{ props: menuProps }">
+                        <v-btn v-bind="menuProps" icon="mdi-menu" color="primary" variant="text" aria-label="Menú" />
+                    </template>
+
+                    <v-list density="comfortable" min-width="210">
+                        <v-list-item @click="router.visit('/')">
+                            <v-list-item-title>Menú completo</v-list-item-title>
+                        </v-list-item>
+                        <v-list-item @click="router.visit('/nosotros')">
+                            <v-list-item-title>Nosotros</v-list-item-title>
+                        </v-list-item>
+
+                        <v-divider class="my-1" />
+
+                        <template v-if="user">
+                            <v-list-item @click="router.visit('/carrito')">
+                                <v-list-item-title>Carrito ({{ cartCount }})</v-list-item-title>
+                            </v-list-item>
+                            <v-list-item @click="router.visit('/pedidos')">
+                                <v-list-item-title>Mis pedidos</v-list-item-title>
+                            </v-list-item>
+                            <v-list-item v-if="user.rol === 'administrador'" href="/admin">
+                                <v-list-item-title>Panel admin</v-list-item-title>
+                            </v-list-item>
+                            <v-list-item @click="logout">
+                                <v-list-item-title class="text-error">Salir</v-list-item-title>
+                            </v-list-item>
+                        </template>
+                        <template v-else>
+                            <v-list-item @click="router.visit('/login')">
+                                <v-list-item-title>Iniciar sesión</v-list-item-title>
+                            </v-list-item>
+                            <v-list-item @click="router.visit('/registro')">
+                                <v-list-item-title class="font-weight-bold text-primary">Registrarse</v-list-item-title>
+                            </v-list-item>
+                        </template>
+                    </v-list>
+                </v-menu>
+            </div>
         </v-app-bar>
 
         <v-main class="bg-background">
@@ -174,6 +224,50 @@ function logout() {
                     </v-row>
                 </section>
             </v-container>
+            <v-footer color="#8C072B" class="py-6 text-white">
+                <v-container>
+                    <v-row align="center" justify="space-between" class="ga-4">
+                        <v-col cols="12" md="4" class="d-flex align-center justify-center justify-md-start ga-3">
+                            <v-avatar size="38">
+                                <v-img src="/images/logo.jpg" alt="logoEnchante" cover />
+                            </v-avatar>
+                            <div>
+                                <div class="text-subtitle-1 font-weight-bold">
+                                    <strong>Enchanté Bakery</strong>
+                                </div>
+                                <div class="text-caption" style="color: #F2D0A7;">
+                                    © {{ new Date().getFullYear() }} Todos los derechos reservados.
+                                </div>
+                            </div>
+                        </v-col>
+
+                        <v-col cols="12" md="4" class="d-flex flex-wrap align-center justify-center ga-2">
+                            <v-btn color="white" variant="text" size="small" @click="router.visit('/')">
+                               <strong>MENÚ COMPLETO</strong>
+                            </v-btn>
+                            <v-btn color="white" variant="text" size="small" @click="router.visit('/nosotros')">
+                                <strong>NOSOTROS</strong>
+                            </v-btn>
+                            <v-btn color="white" variant="text" size="small" @click="router.visit('/carrito')">
+                                <strong>CARRITO</strong>
+                            </v-btn>
+                        </v-col>
+
+                        <v-col cols="12" md="4" class="d-flex align-center justify-center justify-md-end ga-3">
+                            <v-btn icon="mdi-instagram" color="white" variant="tonal" size="small"
+                                href="https://www.instagram.com/enchante.bakery.hn/" target="_blank"
+                                aria-label="Instagram" />
+                            <v-btn icon="mdi-facebook" color="white" variant="tonal" size="small"
+                                href="https://www.facebook.com/profile.php?id=100090796443950&locale=es_LA"
+                                target="_blank" aria-label="Facebook" />
+                            <v-icon icon="mdi-phone" size="small"  color="white"/>
+                            <span class="text-body-2 font-weight-medium" style="color: #FFFFFF;">
+                                <strong>+504 9763-9059</strong>
+                            </span>
+                        </v-col>
+                    </v-row>
+                </v-container>
+            </v-footer>
         </v-main>
     </v-app>
 </template>
