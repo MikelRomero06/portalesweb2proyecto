@@ -83,7 +83,11 @@ class DetallePedidoController extends Controller
 
     private function actualizarTotalPedido(int $pedidoId): void
     {
-        $total = DetallePedido::where('id_pedido', $pedidoId)->sum('subtotal');
-        Pedido::whereKey($pedidoId)->update(['total' => $total]);
+        $pedido = Pedido::findOrFail($pedidoId);
+        $subtotal = (float) DetallePedido::where('id_pedido', $pedidoId)->sum('subtotal');
+
+        $pedido->update([
+            'total' => round($subtotal + (float) $pedido->costo_envio, 2),
+        ]);
     }
 }

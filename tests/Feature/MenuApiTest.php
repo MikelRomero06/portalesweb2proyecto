@@ -116,6 +116,9 @@ class MenuApiTest extends TestCase
         $adminToken = $this->apiToken('admin@enchantebakery.com', 'Admin1234*');
 
         $this->withToken($clientToken)->postJson('/api/pedidos', [
+            'tipo_entrega' => 'domicilio',
+            'metodo_pago' => 'transferencia',
+            'direccion_entrega' => 'Calle de prueba 10',
             'id_usuario' => $usuario->id_usuario,
             'fecha_entrega' => now()->addDay()->toDateTimeString(),
             'items' => [[
@@ -126,13 +129,16 @@ class MenuApiTest extends TestCase
             ]],
         ])
             ->assertCreated()
-            ->assertJsonPath('total', '70.00')
+            ->assertJsonPath('tipo_entrega', 'domicilio')
+            ->assertJsonPath('costo_envio', '40.00')
+            ->assertJsonPath('total', '110.00')
             ->assertJsonPath('detalles.0.detalles_especiales', 'Diseño floral');
 
         $this->app['auth']->forgetGuards();
         $this->withToken($adminToken)->getJson('/api/pedidos/reportes')
             ->assertOk()
-            ->assertJsonPath('total_ventas', 70)
+            ->assertJsonPath('total_ventas', 110)
+            ->assertJsonPath('productos_mas_vendidos.0.total_ingresos', 70)
             ->assertJsonPath('productos_mas_vendidos.0.total_unidades', 2);
     }
 

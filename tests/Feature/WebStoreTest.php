@@ -8,6 +8,7 @@ use App\Models\Producto;
 use App\Models\Resena;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -67,6 +68,13 @@ class WebStoreTest extends TestCase
 
         $this->post('/login', [
             'correo' => $customer->correo,
+            'password' => 'ContraseñaIncorrecta123',
+        ])->assertSessionHasErrors('correo');
+
+        $this->assertGuest();
+
+        $this->post('/login', [
+            'correo' => $customer->correo,
             'password' => 'Cliente1234*',
         ])->assertRedirect(route('home'));
 
@@ -111,13 +119,19 @@ class WebStoreTest extends TestCase
                 ->where('subtotal', 70));
 
         $this->post('/checkout', [
+            'tipo_entrega' => 'domicilio',
+            'metodo_pago' => 'transferencia',
             'direccion_entrega' => 'Calle de prueba 10',
             'fecha_entrega' => now()->addDay()->toDateString(),
         ])->assertRedirect(route('orders.show', 1));
 
         $this->assertDatabaseHas('pedidos', [
             'id_usuario' => $customer->id_usuario,
-            'total' => 70,
+            'tipo_entrega' => 'domicilio',
+            'metodo_pago' => 'transferencia',
+            'direccion_entrega' => 'Calle de prueba 10',
+            'costo_envio' => 40,
+            'total' => 110,
             'estado' => 'pendiente',
         ]);
         $this->assertDatabaseHas('detalle_pedido', [
@@ -129,10 +143,70 @@ class WebStoreTest extends TestCase
 
         $this->get(route('orders.show', 1))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Orders/Show')->where('order.total', '70.00'));
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Orders/Show')
+                ->where('order.total', '110.00')
+                ->where('order.tipo_entrega', 'domicilio')
+                ->where('order.costo_envio', '40.00'));
         $this->get('/pedidos')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Orders/Index')->has('orders.data', 1));
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Orders/Index')
+                ->has('orders.data', 1)
+                ->where('orders.data.0.tipo_entrega', 'domicilio')
+                ->where('orders.data.0.costo_envio', '40.00'));
+    }
+
+    public function test_customer_can_place_a_pickup_order_without_an_address_or_shipping_cost(): void
+    {
+        $customer = Usuario::where('correo', 'sofia.cliente@correo.com')->firstOrFail();
+        $product = Producto::where('nombre', 'Chocolate clásico')->firstOrFail();
+        CarritoItem::create([
+            'id_usuario' => $customer->id_usuario,
+            'id_producto' => $product->id_producto,
+            'cantidad' => 1,
+        ]);
+        $this->actingAs($customer);
+
+        $this->post('/checkout', [
+            'tipo_entrega' => 'recoger',
+            'metodo_pago' => 'efectivo',
+            'direccion_entrega' => null,
+            'fecha_entrega' => now()->addDay()->toDateString(),
+        ])->assertRedirect(route('orders.show', 1));
+
+        $this->assertDatabaseHas('pedidos', [
+            'id_usuario' => $customer->id_usuario,
+            'tipo_entrega' => 'recoger',
+            'metodo_pago' => 'efectivo',
+            'direccion_entrega' => 'Recoger en el negocio',
+            'costo_envio' => 0,
+            'total' => $product->precio,
+        ]);
+    }
+
+    public function test_checkout_requires_valid_delivery_payment_address_and_date(): void
+    {
+        $customer = Usuario::where('correo', 'sofia.cliente@correo.com')->firstOrFail();
+        $this->actingAs($customer);
+
+        $this->post('/checkout', [
+            'tipo_entrega' => 'domicilio',
+            'metodo_pago' => 'tarjeta',
+            'direccion_entrega' => null,
+            'fecha_entrega' => now()->subDay()->toDateString(),
+        ])->assertSessionHasErrors([
+            'metodo_pago',
+            'direccion_entrega',
+            'fecha_entrega',
+        ]);
+
+        $this->post('/checkout', [
+            'tipo_entrega' => 'express',
+            'metodo_pago' => 'efectivo',
+            'direccion_entrega' => 'Calle de prueba 10',
+            'fecha_entrega' => now()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('tipo_entrega');
     }
 
     public function test_guest_cart_redirects_to_login_and_registration_creates_customer(): void
@@ -151,6 +225,10 @@ class WebStoreTest extends TestCase
             'correo' => 'nuevo@example.com',
             'id_rol' => 2,
         ]);
+        $registeredUser = Usuario::where('correo', 'nuevo@example.com')->firstOrFail();
+        $this->assertSame('cliente', $registeredUser->rol->nombre);
+        $this->assertNotSame('ClaveSegura123', $registeredUser->contrasena_hash);
+        $this->assertTrue(Hash::check('ClaveSegura123', $registeredUser->contrasena_hash));
     }
 
     public function test_customer_can_update_and_delete_cart_items_update_profile_submit_reviews_and_logout(): void
