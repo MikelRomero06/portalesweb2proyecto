@@ -78,9 +78,11 @@ El guard web autentica contra `usuarios` (`correo` y `contrasena_hash`). Los con
 
 ### Alta de productos en Filament
 
-Inicia sesión en `http://127.0.0.1:8000/admin` con una cuenta cuyo rol sea `administrador`. El formulario permite crear productos con los campos existentes: nombre, categoría activa, descripción, precio, disponibilidad, personalización e imagen. La imagen se guarda en `storage/app/public/menu` y su ruta relativa se registra en `imagen_url`; ejecuta `php artisan storage:link` si el enlace público todavía no existe.
+Inicia sesión en `http://127.0.0.1:8000/admin` con una cuenta cuyo rol sea `administrador`. El panel incluye un dashboard con estadísticas y permite listar, crear y editar productos y categorías. Los productos admiten nombre, categoría activa, descripción, precio, disponibilidad, personalización e imagen. Las categorías pueden activarse o desactivarse; los registros relacionados no se pueden eliminar mientras tengan productos, pedidos, reseñas o subcategorías asociadas.
 
-El panel solo habilita el alta de productos: no ofrece edición, eliminación, gestión de categorías ni estadísticas. No se agregaron tablas ni migraciones. Para una base de desarrollo nueva, `php artisan migrate --seed` crea los roles, categorías y la cuenta administrativa de prueba descrita en la sección anterior; cambia sus credenciales antes de compartir o publicar el entorno. El panel carga sus propios recursos de Filament y no requiere modificar Vite, Vue ni Vuetify.
+El panel usa el color principal granate de la tienda (`#6E0D25`). Las imágenes nuevas se guardan en `storage/app/public/menu` y su ruta relativa se registra en `imagen_url`; ejecuta `php artisan storage:link` si el enlace público todavía no existe. No requiere modificar Vite, Vue ni Vuetify.
+
+Filament registra el dashboard en `GET /admin` y las rutas de lista, alta y edición en `/admin/productos` y `/admin/categorias`. El acceso y las operaciones del panel requieren una sesión web con rol `administrador`.
 
 Rutas nombradas para navegación:
 

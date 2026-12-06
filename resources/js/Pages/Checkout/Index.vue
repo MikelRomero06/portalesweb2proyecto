@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
@@ -8,13 +8,42 @@ const props = defineProps({
     address: { type: String, default: '' },
 });
 
+const tipoEntrega = ref('domicilio');
+const metodoPago = ref('transferencia');
+const envioDomicilio = 40;
+
 const form = useForm({
+    tipo_entrega: 'domicilio',
+    metodo_pago: 'transferencia',
     direccion_entrega: props.address ?? '',
     fecha_entrega: '',
+    costo_envio: 40,
+    total: Number(props.subtotal ?? 0) + 40,
 });
 
 const menuFecha = ref(false);
 const today = new Date().toLocaleDateString('en-CA');
+
+const costoEnvio = computed(() => (tipoEntrega.value === 'domicilio' ? envioDomicilio : 0));
+
+const totalFinal = computed(() => Number(props.subtotal ?? 0) + costoEnvio.value);
+
+const etiquetaPago = computed(() =>
+    metodoPago.value === 'efectivo' ? 'Efectivo al recibir' : 'Transferencia al recibir'
+);
+
+watch([tipoEntrega, metodoPago, costoEnvio, totalFinal], ([entrega, pago, envio, total]) => {
+    form.tipo_entrega = entrega;
+    form.metodo_pago = pago;
+    form.costo_envio = envio;
+    form.total = total;
+
+    if (entrega === 'recoger') {
+        form.direccion_entrega = '';
+    } else if (!form.direccion_entrega && props.address) {
+        form.direccion_entrega = props.address;
+    }
+});
 
 function onSelectDate(value) {
     form.fecha_entrega = typeof value === 'string'
@@ -36,11 +65,11 @@ function submitOrder() {
         <v-app-bar color="surface" elevation="1">
             <v-app-bar-title>
                 <Link href="/"
-                    class="d-inline-flex align-center ga-3 text-decoration-none text-primary font-weight-bold">
-                    <v-avatar size="36">
+                    class="d-inline-flex align-center ga-2 ga-sm-3 text-decoration-none text-primary font-weight-bold">
+                    <v-avatar size="34">
                         <v-img src="/images/logo.jpg" alt="logoEnchante" cover />
                     </v-avatar>
-                    <span>Enchanté Bakery</span>
+                    <span class="text-subtitle-1 text-sm-h6 font-weight-bold">Enchanté Bakery</span>
                 </Link>
             </v-app-bar-title>
 
@@ -59,9 +88,39 @@ function submitOrder() {
                             <h2 class="text-h6 font-weight-bold mb-4">Datos de entrega y pago</h2>
 
                             <v-form @submit.prevent="submitOrder">
-                                <v-text-field v-model="form.direccion_entrega" label="Dirección de entrega"
+                                <div class="mb-4">
+                                    <div class="text-subtitle-2 font-weight-bold mb-2">
+                                        Tipo de entrega
+                                    </div>
+                                    <v-radio-group v-model="tipoEntrega" :error-messages="form.errors.tipo_entrega"
+                                        inline hide-details="auto">
+                                        <v-radio label="Domicilio (+L 40.00)" value="domicilio" color="primary"
+                                            class="mr-4" />
+                                        <v-radio label="Recoger en el negocio (Gratis)" value="recoger"
+                                            color="primary" />
+                                    </v-radio-group>
+                                </div>
+
+                                <v-text-field v-if="tipoEntrega === 'domicilio'" v-model="form.direccion_entrega"
+                                    label="Dirección de entrega" placeholder="Barrio / Colonia, calle, referencia"
                                     :error-messages="form.errors.direccion_entrega" variant="outlined" required
                                     class="mb-3" />
+
+                                <v-alert v-else type="info" variant="tonal" class="mb-4">
+                                    Podrás pasar a recoger tu pedido directamente en el negocio sin costo de envío.
+                                </v-alert>
+
+                                <div class="mb-4">
+                                    <div class="text-subtitle-2 font-weight-bold mb-2">
+                                        Método de pago
+                                    </div>
+                                    <v-radio-group v-model="metodoPago" :error-messages="form.errors.metodo_pago"
+                                        hide-details="auto">
+                                        <v-radio label="Transferencia al recibir" value="transferencia"
+                                            color="primary" />
+                                        <v-radio label="Efectivo al recibir" value="efectivo" color="primary" />
+                                    </v-radio-group>
+                                </div>
 
                                 <v-menu v-model="menuFecha" :close-on-content-click="false" location="bottom start">
                                     <template #activator="{ props: activatorProps }">
@@ -96,9 +155,28 @@ function submitOrder() {
 
                             <v-divider class="my-4" />
 
+                            <div class="d-flex justify-space-between mb-2">
+                                <span class="text-medium-emphasis">Subtotal</span>
+                                <span class="font-weight-medium">L {{ Number(subtotal).toFixed(2) }}</span>
+                            </div>
+
+                            <div class="d-flex justify-space-between mb-3">
+                                <span class="text-medium-emphasis">Envío</span>
+                                <span class="font-weight-medium">
+                                    {{ costoEnvio > 0 ? `L ${costoEnvio.toFixed(2)}` : 'Gratis' }}
+                                </span>
+                            </div>
+
+                            <div class="d-flex justify-space-between mb-3">
+                                <span class="text-medium-emphasis">Pago</span>
+                                <span class="font-weight-medium">{{ etiquetaPago }}</span>
+                            </div>
+
+                            <v-divider class="my-4" />
+
                             <div class="d-flex justify-space-between text-h6 font-weight-bold">
                                 <span>Total a pagar</span>
-                                <span class="text-primary">L {{ subtotal.toFixed(2) }}</span>
+                                <span class="text-primary">L {{ totalFinal.toFixed(2) }}</span>
                             </div>
                         </v-card>
                     </v-col>

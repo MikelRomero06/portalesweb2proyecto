@@ -8,6 +8,18 @@ defineProps({
 function goToPage(page) {
     router.get('/pedidos', { page }, { preserveScroll: true });
 }
+
+function formatoEntrega(pedido) {
+    if (pedido.tipo_entrega === 'recoger') return 'Recoger en local';
+    if (pedido.tipo_entrega === 'domicilio') return 'Domicilio';
+    return Number(pedido.costo_envio ?? 0) > 0 ? 'Domicilio' : 'Recoger en local';
+}
+
+function formatoPago(pedido) {
+    if (pedido.metodo_pago === 'efectivo') return 'Efectivo al recibir';
+    if (pedido.metodo_pago === 'transferencia') return 'Transferencia al recibir';
+    return 'Transferencia al recibir';
+}
 </script>
 
 <template>
@@ -72,6 +84,8 @@ function goToPage(page) {
                             <tr>
                                 <th>Pedido</th>
                                 <th>Fecha</th>
+                                <th>Entrega</th>
+                                <th>Pago</th>
                                 <th>Estado</th>
                                 <th>Total</th>
                                 <th class="text-right">Acción</th>
@@ -80,14 +94,22 @@ function goToPage(page) {
                         <tbody>
                             <tr v-for="pedido in orders.data" :key="pedido.id_pedido">
                                 <td class="font-weight-bold">#{{ pedido.id_pedido }}</td>
-                                <td>{{ pedido.fecha_pedido.slice(0, 10) }}</td>
+                                <td>{{ (pedido.fecha_pedido ?? '').slice(0, 10) }}</td>
+                                <td>
+                                    <div>{{ formatoEntrega(pedido) }}</div>
+                                    <div v-if="Number(pedido.costo_envio ?? 0) > 0"
+                                        class="text-caption text-medium-emphasis">
+                                        Envío: L {{ Number(pedido.costo_envio).toFixed(2) }}
+                                    </div>
+                                </td>
+                                <td>{{ formatoPago(pedido) }}</td>
                                 <td>
                                     <v-chip size="small" color="primary" variant="tonal">
                                         {{ pedido.estado }}
                                     </v-chip>
                                 </td>
                                 <td class="font-weight-bold">
-                                    L {{ Number(pedido.total).toFixed(2) }}
+                                    L {{ Number(pedido.total ?? 0).toFixed(2) }}
                                 </td>
                                 <td class="text-right">
                                     <v-btn size="small" color="primary" variant="text"

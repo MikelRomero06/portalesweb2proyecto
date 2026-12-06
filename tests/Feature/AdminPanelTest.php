@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\Auth\AdminLogin;
 use App\Filament\Resources\ProductoResource\Pages\CreateProducto;
+use App\Filament\Resources\ProductoResource\Pages\EditProducto;
 use App\Models\Categoria;
 use App\Models\Producto;
 use App\Models\Rol;
@@ -94,6 +95,51 @@ class AdminPanelTest extends TestCase
         $product = Producto::where('nombre', 'Producto desde Filament')->firstOrFail();
         $this->assertNotEmpty($product->getRawOriginal('imagen_url'));
         Storage::disk('public')->assertExists($product->getRawOriginal('imagen_url'));
+    }
+
+    public function test_administrator_can_open_dashboard_and_catalog_management_routes(): void
+    {
+        $administrator = $this->createAdministrator();
+        $product = Producto::firstOrFail();
+        $category = Categoria::firstOrFail();
+
+        $this->actingAs($administrator);
+
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee('Volver al inicio');
+        $this->get('/admin/productos')->assertOk();
+        $this->get('/admin/productos/create')->assertOk();
+        $this->get("/admin/productos/{$product->id_producto}/edit")->assertOk();
+        $this->get('/admin/categorias')->assertOk();
+        $this->get('/admin/categorias/create')->assertOk();
+        $this->get("/admin/categorias/{$category->id_categoria}/edit")->assertOk();
+    }
+
+    public function test_administrator_can_edit_a_product_and_keep_its_uploaded_image_state(): void
+    {
+        Storage::fake('public');
+
+        $administrator = $this->createAdministrator();
+        $product = Producto::firstOrFail();
+        $existingImagePath = UploadedFile::fake()
+            ->image('existing-product.jpg')
+            ->store('menu', 'public');
+        $product->update(['imagen_url' => $existingImagePath]);
+        $this->actingAs($administrator);
+
+        Livewire::test(EditProducto::class, ['record' => $product->getRouteKey()])
+            ->fillForm([
+                'nombre' => 'Producto editado desde Filament',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('productos', [
+            'id_producto' => $product->id_producto,
+            'nombre' => 'Producto editado desde Filament',
+            'imagen_url' => $existingImagePath,
+        ]);
     }
 
     private function createAdministrator(): Usuario

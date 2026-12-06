@@ -1,8 +1,44 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 
-defineProps({
+const props = defineProps({
     order: { type: Object, required: true },
+});
+
+const esDomicilio = computed(() => {
+    if (props.order.tipo_entrega === 'recoger') return false;
+    if (props.order.tipo_entrega === 'domicilio') return true;
+    return Number(props.order.costo_envio ?? 0) > 0;
+});
+
+const textoEntrega = computed(() => (esDomicilio.value ? 'Domicilio' : 'Recoger en el negocio'));
+
+const textoPago = computed(() =>
+    props.order.metodo_pago === 'efectivo' ? 'Efectivo al recibir' : 'Transferencia al recibir'
+);
+
+const costoEnvio = computed(() => {
+    if (props.order.costo_envio !== undefined && props.order.costo_envio !== null) {
+        return Number(props.order.costo_envio);
+    }
+    return esDomicilio.value ? 40 : 0;
+});
+
+const subtotalProductos = computed(() => {
+    const sumaDetalles = (props.order.detalles ?? []).reduce(
+        (acc, det) => acc + Number(det.subtotal ?? Number(det.precio_unitario ?? 0) * Number(det.cantidad ?? 0)),
+        0
+    );
+    if (sumaDetalles > 0) return sumaDetalles;
+    return Math.max(0, Number(props.order.total ?? 0) - costoEnvio.value);
+});
+
+const totalPedido = computed(() => {
+    if (props.order.total !== undefined && props.order.total !== null) {
+        return Number(props.order.total);
+    }
+    return subtotalProductos.value + costoEnvio.value;
 });
 </script>
 
@@ -59,7 +95,7 @@ defineProps({
                     <div>
                         <h1 class="text-h4 font-weight-bold">Pedido #{{ order.id_pedido }}</h1>
                         <p class="text-body-2 text-medium-emphasis mb-0">
-                            Fecha: {{ order.fecha_pedido.slice(0, 10) }}
+                            Fecha: {{ (order.fecha_pedido ?? '').slice(0, 10) }}
                         </p>
                     </div>
                     <v-chip color="primary" variant="tonal" size="large">
@@ -83,11 +119,11 @@ defineProps({
                                 </thead>
                                 <tbody>
                                     <tr v-for="detalle in order.detalles" :key="detalle.id_detalle">
-                                        <td>{{ detalle.producto.nombre }}</td>
+                                        <td>{{ detalle.producto?.nombre }}</td>
                                         <td>{{ detalle.cantidad }}</td>
-                                        <td>L {{ Number(detalle.precio_unitario).toFixed(2) }}</td>
+                                        <td>L {{ Number(detalle.precio_unitario ?? 0).toFixed(2) }}</td>
                                         <td class="text-right font-weight-bold">
-                                            L {{ Number(detalle.subtotal).toFixed(2) }}
+                                            L {{ Number(detalle.subtotal ?? 0).toFixed(2) }}
                                         </td>
                                     </tr>
                                 </tbody>
@@ -97,23 +133,52 @@ defineProps({
 
                     <v-col cols="12" md="4">
                         <v-card color="surface" rounded="xl" class="pa-6">
-                            <h2 class="text-h6 font-weight-bold mb-4">Detalles de entrega</h2>
+                            <h2 class="text-h6 font-weight-bold mb-4">Detalles de entrega y pago</h2>
 
                             <div class="mb-3">
+                                <div class="text-caption text-medium-emphasis">Tipo de entrega</div>
+                                <div class="font-weight-medium">{{ textoEntrega }}</div>
+                            </div>
+
+                            <div v-if="esDomicilio" class="mb-3">
                                 <div class="text-caption text-medium-emphasis">Dirección</div>
-                                <div>{{ order.direccion_entrega }}</div>
+                                <div>{{ order.direccion_entrega || 'No especificada' }}</div>
+                            </div>
+
+                            <div v-else class="mb-3">
+                                <div class="text-caption text-medium-emphasis">Punto de retiro</div>
+                                <div>Recoger en el negocio</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="text-caption text-medium-emphasis">Método de pago</div>
+                                <div class="font-weight-medium">{{ textoPago }}</div>
                             </div>
 
                             <div class="mb-3">
                                 <div class="text-caption text-medium-emphasis">Fecha de entrega</div>
-                                <div>{{ order.fecha_entrega.slice(0, 10) }}</div>
+                                <div>{{ (order.fecha_entrega ?? '').slice(0, 10) }}</div>
+                            </div>
+
+                            <v-divider class="my-4" />
+
+                            <div class="d-flex justify-space-between mb-2">
+                                <span class="text-medium-emphasis">Subtotal</span>
+                                <span class="font-weight-medium">L {{ subtotalProductos.toFixed(2) }}</span>
+                            </div>
+
+                            <div class="d-flex justify-space-between mb-3">
+                                <span class="text-medium-emphasis">Envío</span>
+                                <span class="font-weight-medium">
+                                    {{ costoEnvio > 0 ? `L ${costoEnvio.toFixed(2)}` : 'Gratis' }}
+                                </span>
                             </div>
 
                             <v-divider class="my-4" />
 
                             <div class="d-flex justify-space-between text-h6 font-weight-bold">
                                 <span>Total</span>
-                                <span class="text-primary">L {{ Number(order.total).toFixed(2) }}</span>
+                                <span class="text-primary">L {{ totalPedido.toFixed(2) }}</span>
                             </div>
                         </v-card>
                     </v-col>
