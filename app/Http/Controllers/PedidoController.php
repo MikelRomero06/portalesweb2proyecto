@@ -35,7 +35,9 @@ class PedidoController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'direccion_entrega' => ['required', 'string', 'max:255'],
+            'tipo_entrega' => ['required', 'in:domicilio,recoger'],
+            'metodo_pago' => ['required', 'in:transferencia,efectivo'],
+            'direccion_entrega' => ['nullable', 'required_if:tipo_entrega,domicilio', 'string', 'max:255'],
             'fecha_entrega' => ['required', 'date', 'after_or_equal:today'],
         ]);
 
@@ -50,14 +52,20 @@ class PedidoController extends Controller
             $availableItems = $items->filter(fn ($item) => $item->producto?->disponible);
             abort_if($availableItems->count() !== $items->count(), 422, 'Un producto del carrito ya no está disponible.');
 
-            $total = $items->sum(fn ($item) => (float) $item->producto->precio * $item->cantidad);
+            $subtotal = $items->sum(fn ($item) => (float) $item->producto->precio * $item->cantidad);
+            $shippingCost = $data['tipo_entrega'] === 'domicilio' ? 40.0 : 0.0;
             $order = Pedido::create([
                 'id_usuario' => $user->id_usuario,
-                'direccion_entrega' => $data['direccion_entrega'],
+                'tipo_entrega' => $data['tipo_entrega'],
+                'metodo_pago' => $data['metodo_pago'],
+                'direccion_entrega' => $data['tipo_entrega'] === 'recoger'
+                    ? 'Recoger en el negocio'
+                    : $data['direccion_entrega'],
+                'costo_envio' => $shippingCost,
                 'fecha_pedido' => now(),
                 'fecha_entrega' => $data['fecha_entrega'],
                 'estado' => 'pendiente',
-                'total' => round($total, 2),
+                'total' => round($subtotal + $shippingCost, 2),
             ]);
 
             foreach ($items as $item) {

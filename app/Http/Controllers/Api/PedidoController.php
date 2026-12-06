@@ -41,7 +41,9 @@ class PedidoController extends Controller
     {
         $data = $request->validate([
             'id_usuario' => ['sometimes', 'integer', 'exists:usuarios,id_usuario'],
-            'direccion_entrega' => ['nullable', 'string', 'max:255'],
+            'tipo_entrega' => ['required', 'in:domicilio,recoger'],
+            'metodo_pago' => ['required', 'in:transferencia,efectivo'],
+            'direccion_entrega' => ['nullable', 'required_if:tipo_entrega,domicilio', 'string', 'max:255'],
             'fecha_entrega' => ['required', 'date', 'after_or_equal:today'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id_producto' => ['required', 'integer', 'exists:productos,id_producto'],
@@ -59,7 +61,7 @@ class PedidoController extends Controller
         }
 
         return DB::transaction(function () use ($data, $request) {
-            $total = 0;
+            $subtotalPedido = 0;
             $lineas = [];
 
             foreach ($data['items'] as $item) {
@@ -73,9 +75,9 @@ class PedidoController extends Controller
                 ])) {
                     abort(422, 'Un producto del pedido no admite personalización.');
                 }
-                $precioUnitario = $producto->precio;
-                $subtotal = $precioUnitario * $item['cantidad'];
-                $total += $subtotal;
+                $precioUnitario = (float) $producto->precio;
+                $subtotal = round($precioUnitario * $item['cantidad'], 2);
+                $subtotalPedido += $subtotal;
 
                 $lineas[] = [
                     'id_producto' => $producto->id_producto,
@@ -89,13 +91,19 @@ class PedidoController extends Controller
                 ];
             }
 
+            $costoEnvio = $data['tipo_entrega'] === 'domicilio' ? 40.0 : 0.0;
             $pedido = Pedido::create([
                 'id_usuario' => $request->user()->getAuthIdentifier(),
-                'direccion_entrega' => $data['direccion_entrega'] ?? null,
+                'tipo_entrega' => $data['tipo_entrega'],
+                'metodo_pago' => $data['metodo_pago'],
+                'direccion_entrega' => $data['tipo_entrega'] === 'recoger'
+                    ? 'Recoger en el negocio'
+                    : $data['direccion_entrega'],
+                'costo_envio' => $costoEnvio,
                 'fecha_pedido' => now(),
                 'fecha_entrega' => $data['fecha_entrega'],
                 'estado' => 'pendiente',
-                'total' => $total,
+                'total' => round($subtotalPedido + $costoEnvio, 2),
             ]);
 
             foreach ($lineas as $linea) {
