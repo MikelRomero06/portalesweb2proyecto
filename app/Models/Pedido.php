@@ -9,11 +9,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Pedido extends Model
 {
     protected $table = 'pedidos';
+
     protected $primaryKey = 'id_pedido';
 
     protected $fillable = [
         'id_usuario',
+        'tipo_entrega',
+        'metodo_pago',
         'direccion_entrega',
+        'costo_envio',
         'fecha_pedido',
         'fecha_entrega',
         'estado',
@@ -23,6 +27,7 @@ class Pedido extends Model
     protected $casts = [
         'fecha_pedido' => 'datetime',
         'fecha_entrega' => 'datetime',
+        'costo_envio' => 'decimal:2',
         'total' => 'decimal:2',
     ];
 
