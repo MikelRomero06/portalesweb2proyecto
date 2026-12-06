@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\CarritoItem;
 use App\Models\Categoria;
-use App\Models\DetallePedido;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Resena;
@@ -195,6 +194,7 @@ class ApiRoutesTest extends TestCase
         $otherToken = $this->apiToken($otherCustomer->correo, 'Cliente1234*');
         $adminToken = $this->apiToken('admin@enchantebakery.com', 'Admin1234*');
         $product = Producto::where('nombre', 'Chocolate clásico')->firstOrFail();
+        $unitPrice = (float) $product->precio;
 
         $cartItemId = $this->withToken($clientToken)->postJson('/api/carrito-items', [
             'id_producto' => $product->id_producto,
@@ -211,14 +211,31 @@ class ApiRoutesTest extends TestCase
         $this->withToken($clientToken)->deleteJson('/api/carrito-items/'.$cartItemId)->assertOk();
 
         $orderId = $this->withToken($clientToken)->postJson('/api/pedidos', [
+            'tipo_entrega' => 'domicilio',
+            'metodo_pago' => 'transferencia',
+            'direccion_entrega' => 'Calle de prueba 10',
             'fecha_entrega' => now()->addDay()->toDateString(),
             'items' => [[
                 'id_producto' => $product->id_producto,
                 'cantidad' => 2,
             ]],
-        ])->assertCreated()->json('id_pedido');
-        $this->withToken($clientToken)->getJson('/api/pedidos')->assertOk();
-        $this->withToken($clientToken)->getJson('/api/pedidos/'.$orderId)->assertOk();
+        ])
+            ->assertCreated()
+            ->assertJsonPath('tipo_entrega', 'domicilio')
+            ->assertJsonPath('metodo_pago', 'transferencia')
+            ->assertJsonPath('direccion_entrega', 'Calle de prueba 10')
+            ->assertJsonPath('costo_envio', '40.00')
+            ->assertJsonPath('total', number_format(2 * $unitPrice + 40, 2, '.', ''))
+            ->assertJsonPath('detalles.0.cantidad', 2)
+            ->assertJsonPath('detalles.0.precio_unitario', number_format($unitPrice, 2, '.', ''))
+            ->assertJsonPath('detalles.0.subtotal', number_format(2 * $unitPrice, 2, '.', ''))
+            ->json('id_pedido');
+        $this->withToken($clientToken)->getJson('/api/pedidos')
+            ->assertOk()
+            ->assertJsonPath('0.detalles.0.cantidad', 2);
+        $this->withToken($clientToken)->getJson('/api/pedidos/'.$orderId)
+            ->assertOk()
+            ->assertJsonPath('detalles.0.precio_unitario', number_format($unitPrice, 2, '.', ''));
         $this->app['auth']->forgetGuards();
         $this->withToken($otherToken)->getJson('/api/pedidos/'.$orderId)->assertNotFound();
 
@@ -239,18 +256,74 @@ class ApiRoutesTest extends TestCase
             'id_producto' => $product->id_producto,
             'cantidad' => 1,
         ])->assertCreated()->json('id_detalle');
+        $this->assertDatabaseHas('pedidos', [
+            'id_pedido' => $orderId,
+            'total' => number_format(3 * $unitPrice + 40, 2, '.', ''),
+        ]);
         $this->withToken($adminToken)->getJson('/api/detalle-pedido')->assertOk();
         $this->withToken($adminToken)->getJson('/api/detalle-pedido/'.$detailId)->assertOk();
         $this->withToken($adminToken)->putJson('/api/detalle-pedido/'.$detailId, [
             'cantidad' => 3,
         ])->assertOk();
+        $this->assertDatabaseHas('pedidos', [
+            'id_pedido' => $orderId,
+            'total' => number_format(5 * $unitPrice + 40, 2, '.', ''),
+        ]);
         $this->withToken($adminToken)->deleteJson('/api/detalle-pedido/'.$detailId)->assertOk();
+        $this->assertDatabaseHas('pedidos', [
+            'id_pedido' => $orderId,
+            'total' => number_format(2 * $unitPrice + 40, 2, '.', ''),
+        ]);
 
         $this->withToken($adminToken)->getJson('/api/pedidos/reportes')->assertOk();
         $this->withToken($adminToken)->putJson('/api/pedidos/'.$orderId, [
             'estado' => 'en_preparacion',
         ])->assertOk();
         $this->withToken($adminToken)->deleteJson('/api/pedidos/'.$orderId)->assertOk();
+    }
+
+    public function test_api_pickup_orders_have_no_address_or_shipping_charge(): void
+    {
+        $customer = Usuario::where('correo', 'sofia.cliente@correo.com')->firstOrFail();
+        $product = Producto::where('nombre', 'Chocolate clásico')->firstOrFail();
+        $clientToken = $this->apiToken($customer->correo, 'Cliente1234*');
+
+        $this->withToken($clientToken)->postJson('/api/pedidos', [
+            'tipo_entrega' => 'express',
+            'metodo_pago' => 'tarjeta',
+            'direccion_entrega' => 'Calle de prueba 10',
+            'fecha_entrega' => now()->addDay()->toDateString(),
+            'items' => [[
+                'id_producto' => $product->id_producto,
+                'cantidad' => 1,
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['tipo_entrega', 'metodo_pago']);
+
+        $this->withToken($clientToken)->postJson('/api/pedidos', [
+            'tipo_entrega' => 'domicilio',
+            'metodo_pago' => 'transferencia',
+            'fecha_entrega' => now()->addDay()->toDateString(),
+            'items' => [[
+                'id_producto' => $product->id_producto,
+                'cantidad' => 1,
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('direccion_entrega');
+
+        $this->withToken($clientToken)->postJson('/api/pedidos', [
+            'tipo_entrega' => 'recoger',
+            'metodo_pago' => 'efectivo',
+            'fecha_entrega' => now()->addDay()->toDateString(),
+            'items' => [[
+                'id_producto' => $product->id_producto,
+                'cantidad' => 1,
+            ]],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('tipo_entrega', 'recoger')
+            ->assertJsonPath('metodo_pago', 'efectivo')
+            ->assertJsonPath('direccion_entrega', 'Recoger en el negocio')
+            ->assertJsonPath('costo_envio', '0.00')
+            ->assertJsonPath('total', $product->precio);
     }
 
     public function test_referenced_records_return_conflict_instead_of_database_errors(): void

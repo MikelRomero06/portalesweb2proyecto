@@ -8,6 +8,7 @@ use App\Models\Producto;
 use App\Models\Resena;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -224,6 +225,10 @@ class WebStoreTest extends TestCase
             'correo' => 'nuevo@example.com',
             'id_rol' => 2,
         ]);
+        $registeredUser = Usuario::where('correo', 'nuevo@example.com')->firstOrFail();
+        $this->assertSame('cliente', $registeredUser->rol->nombre);
+        $this->assertNotSame('ClaveSegura123', $registeredUser->contrasena_hash);
+        $this->assertTrue(Hash::check('ClaveSegura123', $registeredUser->contrasena_hash));
     }
 
     public function test_customer_can_update_and_delete_cart_items_update_profile_submit_reviews_and_logout(): void
